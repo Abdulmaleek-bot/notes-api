@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { vValidator } from "@hono/valibot-validator";
 import * as v from "valibot";
-import { desc } from "drizzle-orm";
+import { desc , eq } from "drizzle-orm";
 import { db } from "../db";
 import { notes } from "../db/schema";
 
@@ -15,6 +15,19 @@ export const notesRoutes = new Hono()
     const rows = await db.select().from(notes).orderBy(desc(notes.id));
     return c.json(rows);
   })
+
+
+  .get("/:id", async (c) => {
+    const id = Number(c.req.param("id"));
+    const [note] = await db.select().from(notes).where(eq(notes.id, id));
+
+    if (!note) {
+      return c.json({ error: "Note not found" }, 404);
+    }
+
+    return c.json(note);
+  })
+  
   .post("/", vValidator("json", createNoteSchema), async (c) => {
     const input = c.req.valid("json");
     const [created] = await db.insert(notes).values(input).returning();
