@@ -27,9 +27,24 @@ export const notesRoutes = new Hono()
 
     return c.json(note);
   })
-  
+
+  .delete("/:id", async (c) => {
+    const id = Number(c.req.param("id"));
+    const [deleted] = await db
+      .delete(notes)
+      .where(eq(notes.id, id))
+      .returning();
+
+    if (!deleted) {
+      return c.json({ error: "Note not found" }, 404);
+    }
+
+    return c.json({ message: "Note deleted", note: deleted });
+  })
+
   .post("/", vValidator("json", createNoteSchema), async (c) => {
     const input = c.req.valid("json");
     const [created] = await db.insert(notes).values(input).returning();
     return c.json(created, 201);
   });
+
