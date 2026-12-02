@@ -31,3 +31,50 @@ describe("POST /notes", () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe("GET /notes/:id", () => {
+  it("returns the note when it exists", async () => {
+    // Create a note to look up
+    const [note] = await db
+      .insert(notes)
+      .values({ title: "Find me", body: "Test body" })
+      .returning();
+
+    const res = await app.request(`/notes/${note.id}`);
+
+    expect(res.status).toBe(200);
+
+    const found = await res.json();
+    expect(found.title).toBe("Find me");
+
+    // Clean up the note this test created
+    await db.delete(notes).where(eq(notes.id, note.id));
+  });
+
+  it("returns 404 when the note does not exist", async () => {
+    const res = await app.request("/notes/999999");
+
+    expect(res.status).toBe(404);
+  });
+});
+
+describe("GET /notes", () => {
+  it("returns a list of notes", async () => {
+    // Create a note so the list has something in it
+    const [note] = await db
+      .insert(notes)
+      .values({ title: "Listed note", body: "Test body" })
+      .returning();
+
+    const res = await app.request("/notes");
+
+    expect(res.status).toBe(200);
+
+    const list = await res.json();
+    expect(Array.isArray(list)).toBe(true);
+    expect(list.some((n: { id: number }) => n.id === note.id)).toBe(true);
+
+    // Clean up the note this test created
+    await db.delete(notes).where(eq(notes.id, note.id));
+  });
+});
