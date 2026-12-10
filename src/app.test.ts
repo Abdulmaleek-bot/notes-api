@@ -78,3 +78,27 @@ describe("GET /notes", () => {
     await db.delete(notes).where(eq(notes.id, note.id));
   });
 });
+
+describe("DELETE /notes/:id", () => {
+  it("deletes an existing note and returns 200", async () => {
+    // Create a note to delete
+    const [note] = await db
+      .insert(notes)
+      .values({ title: "Delete me", body: "Test body" })
+      .returning();
+
+    const res = await app.request(`/notes/${note.id}`, { method: "DELETE" });
+
+    expect(res.status).toBe(200);
+
+    // Confirm the note is gone
+    const check = await app.request(`/notes/${note.id}`);
+    expect(check.status).toBe(404);
+  });
+
+  it("returns 404 when the note does not exist", async () => {
+    const res = await app.request("/notes/999999", { method: "DELETE" });
+
+    expect(res.status).toBe(404);
+  });
+});

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Notes</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 600px; margin: 40px auto; padding: 0 16px; }
+    form { display: flex; flex-direction: column; gap: 8px; margin-bottom: 24px; }
+    input, textarea, button { padding: 8px; font-size: 16px; }
+    button { cursor: pointer; }
+    .note { border: 1px solid #ccc; border-radius: 6px; padding: 12px; margin-bottom: 12px; }
+    .note h3 { margin: 0 0 6px; }
+    .note p { margin: 0 0 8px; white-space: pre-wrap; }
+    .error { color: #b00020; }
+  </style>
+</head>
+<body>
+  <h1>My Notes</h1>
+
+  <form id="note-form">
+    <input id="title" placeholder="Title" required>
+    <textarea id="body" placeholder="Write your note..." rows="3"></textarea>
+    <button type="submit">Add note</button>
+    <p id="error" class="error"></p>
+  </form>
+
+  <div id="notes"></div>
+
+  <script>
+    const form = document.getElementById("note-form");
+    const titleInput = document.getElementById("title");
+    const bodyInput = document.getElementById("body");
+    const errorEl = document.getElementById("error");
+    const notesEl = document.getElementById("notes");
+
+    // Fetch all notes from the API and display them
+    async function loadNotes() {
+      const res = await fetch("/notes");
+      const notes = await res.json();
+
+      notesEl.innerHTML = "";
+      for (const note of notes) {
+        const card = document.createElement("div");
+        card.className = "note";
+
+        const heading = document.createElement("h3");
+        heading.textContent = note.title;
+
+        const text = document.createElement("p");
+        text.textContent = note.body;
+
+        const deleteBtn = document.createElement("button");
+        deleteBtn.textContent = "Delete";
+        deleteBtn.addEventListener("click", () => deleteNote(note.id));
+
+        card.append(heading, text, deleteBtn);
+        notesEl.append(card);
+      }
+    }
+
+    // Send a new note to the API
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      errorEl.textContent = "";
+
+      const res = await fetch("/notes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: titleInput.value, body: bodyInput.value }),
+      });
+
+      if (!res.ok) {
+        errorEl.textContent = "Could not save the note. Check the title.";
+        return;
+      }
+
+      titleInput.value = "";
+      bodyInput.value = "";
+      loadNotes();
+    });
+
+    // Delete a note, then refresh the list
+    async function deleteNote(id) {
+      await fetch(`/notes/${id}`, { method: "DELETE" });
+      loadNotes();
+    }
+
+    loadNotes();
+  </script>
+</body>
+</html>
