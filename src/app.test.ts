@@ -102,3 +102,37 @@ describe("DELETE /notes/:id", () => {
     expect(res.status).toBe(404);
   });
 });
+
+describe("PUT /notes/:id", () => {
+  it("updates an existing note and returns 200", async () => {
+    // Create a note to edit
+    const [note] = await db
+      .insert(notes)
+      .values({ title: "Before", body: "Old body" })
+      .returning();
+
+    const res = await app.request(`/notes/${note.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "After", body: "New body" }),
+    });
+
+    expect(res.status).toBe(200);
+
+    const updated = await res.json();
+    expect(updated.title).toBe("After");
+
+    // Clean up the note this test created
+    await db.delete(notes).where(eq(notes.id, note.id));
+  });
+
+  it("returns 404 when the note does not exist", async () => {
+    const res = await app.request("/notes/999999", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "After", body: "New body" }),
+    });
+
+    expect(res.status).toBe(404);
+  });
+});
