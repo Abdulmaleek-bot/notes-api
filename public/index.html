@@ -12,7 +12,9 @@
     .note { border: 1px solid #ccc; border-radius: 6px; padding: 12px; margin-bottom: 12px; }
     .note h3 { margin: 0 0 6px; }
     .note p { margin: 0 0 8px; white-space: pre-wrap; }
+    .note button { margin-right: 6px; }
     .error { color: #b00020; }
+    .hidden { display: none; }
   </style>
 </head>
 <body>
@@ -21,7 +23,8 @@
   <form id="note-form">
     <input id="title" placeholder="Title" required>
     <textarea id="body" placeholder="Write your note..." rows="3"></textarea>
-    <button type="submit">Add note</button>
+    <button type="submit" id="submit-btn">Add note</button>
+    <button type="button" id="cancel-btn" class="hidden">Cancel edit</button>
     <p id="error" class="error"></p>
   </form>
 
@@ -31,8 +34,13 @@
     const form = document.getElementById("note-form");
     const titleInput = document.getElementById("title");
     const bodyInput = document.getElementById("body");
+    const submitBtn = document.getElementById("submit-btn");
+    const cancelBtn = document.getElementById("cancel-btn");
     const errorEl = document.getElementById("error");
     const notesEl = document.getElementById("notes");
+
+    // The id of the note being edited, or null when adding a new note
+    let editingId = null;
 
     // Fetch all notes from the API and display them
     async function loadNotes() {
@@ -50,22 +58,52 @@
         const text = document.createElement("p");
         text.textContent = note.body;
 
+        const editBtn = document.createElement("button");
+        editBtn.textContent = "Edit";
+        editBtn.addEventListener("click", () => startEdit(note));
+
         const deleteBtn = document.createElement("button");
         deleteBtn.textContent = "Delete";
         deleteBtn.addEventListener("click", () => deleteNote(note.id));
 
-        card.append(heading, text, deleteBtn);
+        card.append(heading, text, editBtn, deleteBtn);
         notesEl.append(card);
       }
     }
 
-    // Send a new note to the API
+    // Load a note into the form so it can be changed
+    function startEdit(note) {
+      editingId = note.id;
+      titleInput.value = note.title;
+      bodyInput.value = note.body;
+      submitBtn.textContent = "Save changes";
+      cancelBtn.classList.remove("hidden");
+      titleInput.focus();
+    }
+
+    // Go back to adding mode and clear the form
+    function resetForm() {
+      editingId = null;
+      titleInput.value = "";
+      bodyInput.value = "";
+      submitBtn.textContent = "Add note";
+      cancelBtn.classList.add("hidden");
+      errorEl.textContent = "";
+    }
+
+    cancelBtn.addEventListener("click", resetForm);
+
+    // Save a new note, or update the one being edited
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       errorEl.textContent = "";
 
-      const res = await fetch("/notes", {
-        method: "POST",
+      const isEditing = editingId !== null;
+      const url = isEditing ? `/notes/${editingId}` : "/notes";
+      const method = isEditing ? "PUT" : "POST";
+
+      const res = await fetch(url, {
+        method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ title: titleInput.value, body: bodyInput.value }),
       });
@@ -75,8 +113,7 @@
         return;
       }
 
-      titleInput.value = "";
-      bodyInput.value = "";
+      resetForm();
       loadNotes();
     });
 
