@@ -6,4 +6,5 @@ export const notes = sqliteTable("notes", {
   title: text("title").notNull(),
   body: text("body").notNull().default(""),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  done: integer("done", { mode: "boolean" }).notNull().default(false),
 });

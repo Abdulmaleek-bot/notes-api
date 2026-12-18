@@ -9,12 +9,16 @@
     form { display: flex; flex-direction: column; gap: 8px; margin-bottom: 24px; }
     input, textarea, button { padding: 8px; font-size: 16px; }
     button { cursor: pointer; }
+    .search { width: 100%; box-sizing: border-box; margin-bottom: 24px; }
     .note { border: 1px solid #ccc; border-radius: 6px; padding: 12px; margin-bottom: 12px; }
     .note h3 { margin: 0 0 6px; }
+    .note h3.done { text-decoration: line-through; color: #888; }
     .note p { margin: 0 0 8px; white-space: pre-wrap; }
+    .note label { display: block; margin-bottom: 8px; }
     .note button { margin-right: 6px; }
     .error { color: #b00020; }
     .hidden { display: none; }
+    .empty { color: #666; }
   </style>
 </head>
 <body>
@@ -28,6 +32,8 @@
     <p id="error" class="error"></p>
   </form>
 
+  <input id="search" class="search" placeholder="Search notes by title or text...">
+
   <div id="notes"></div>
 
   <script>
@@ -37,26 +43,60 @@
     const submitBtn = document.getElementById("submit-btn");
     const cancelBtn = document.getElementById("cancel-btn");
     const errorEl = document.getElementById("error");
+    const searchInput = document.getElementById("search");
     const notesEl = document.getElementById("notes");
 
-    // The id of the note being edited, or null when adding a new note
-    let editingId = null;
+    // The note being edited, or null when adding a new note
+    let editingNote = null;
 
-    // Fetch all notes from the API and display them
+    // Every note from the API, kept so the search can filter them
+    let allNotes = [];
+
+    // Fetch all notes from the API, then show them
     async function loadNotes() {
       const res = await fetch("/notes");
-      const notes = await res.json();
+      allNotes = await res.json();
+      renderNotes();
+    }
+
+    // Show only the notes that match the search text
+    function renderNotes() {
+      const query = searchInput.value.trim().toLowerCase();
+
+      const matches = allNotes.filter((note) =>
+        note.title.toLowerCase().includes(query) ||
+        note.body.toLowerCase().includes(query)
+      );
 
       notesEl.innerHTML = "";
-      for (const note of notes) {
+
+      if (matches.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "empty";
+        empty.textContent = query ? "No notes match your search." : "No notes yet.";
+        notesEl.append(empty);
+        return;
+      }
+
+      for (const note of matches) {
         const card = document.createElement("div");
         card.className = "note";
 
         const heading = document.createElement("h3");
         heading.textContent = note.title;
+        if (note.done) {
+          heading.classList.add("done");
+        }
 
         const text = document.createElement("p");
         text.textContent = note.body;
+
+        const label = document.createElement("label");
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = note.done;
+        checkbox.addEventListener("change", () => toggleDone(note));
+        label.append(checkbox, " Done");
 
         const editBtn = document.createElement("button");
         editBtn.textContent = "Edit";
@@ -66,14 +106,27 @@
         deleteBtn.textContent = "Delete";
         deleteBtn.addEventListener("click", () => deleteNote(note.id));
 
-        card.append(heading, text, editBtn, deleteBtn);
+        card.append(heading, text, label, editBtn, deleteBtn);
         notesEl.append(card);
       }
     }
 
+    // Re-filter the notes every time the search text changes
+    searchInput.addEventListener("input", renderNotes);
+
+    // Switch the note's done status, then refresh the list
+    async function toggleDone(note) {
+      await fetch(`/notes/${note.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: note.title, body: note.body, done: !note.done }),
+      });
+      loadNotes();
+    }
+
     // Load a note into the form so it can be changed
     function startEdit(note) {
-      editingId = note.id;
+      editingNote = note;
       titleInput.value = note.title;
       bodyInput.value = note.body;
       submitBtn.textContent = "Save changes";
@@ -83,7 +136,7 @@
 
     // Go back to adding mode and clear the form
     function resetForm() {
-      editingId = null;
+      editingNote = null;
       titleInput.value = "";
       bodyInput.value = "";
       submitBtn.textContent = "Add note";
@@ -98,14 +151,18 @@
       event.preventDefault();
       errorEl.textContent = "";
 
-      const isEditing = editingId !== null;
-      const url = isEditing ? `/notes/${editingId}` : "/notes";
+      const isEditing = editingNote !== null;
+      const url = isEditing ? `/notes/${editingNote.id}` : "/notes";
       const method = isEditing ? "PUT" : "POST";
 
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: titleInput.value, body: bodyInput.value }),
+        body: JSON.stringify({
+          title: titleInput.value,
+          body: bodyInput.value,
+          done: isEditing ? editingNote.done : false,
+        }),
       });
 
       if (!res.ok) {

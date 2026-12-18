@@ -7,7 +7,7 @@ import { notes } from "../db/schema";
 
 const createNoteSchema = v.object({
   title: v.pipe(v.string(), v.trim(), v.minLength(1, "Title is required")),
-  body: v.optional(v.string(), ""),
+  body: v.optional(v.string(), ""),  done: v.optional(v.boolean(), false),
 });
 
 export const notesRoutes = new Hono()
